@@ -1,0 +1,57 @@
+version: 1
+sheets:
+  Products:
+    key: ["sku"] # ใช้เป็น natural key (ช่วยทำ unique/matching)
+    columns:
+      sku:
+        rules:
+          - type: "required"
+          - type: "regex"
+            pattern: "^[A-Z0-9_-]{3,32}$"
+          - type: "unique" # ไม่ซ้ำในชีต
+      name_th:
+        rules:
+          - type: "required"
+          - type: "length"
+            min: 2
+            max: 200
+      price:
+        rules:
+          - type: "type"
+            as: "float"
+          - type: "range"
+            min: 0.0
+            max: 100000.0
+      category_code:
+        rules:
+          - type: "enum"
+            values: ["BEV", "FOOD", "SNACK", "OTHER"]
+      supplier_code:
+        rules:
+          - type: "lookup"
+            source: "db"
+            query: "SELECT code FROM suppliers WHERE is_active=1"
+            cache_ttl_sec: 300
+    rowRules: # cross-field ต่อแถว
+      - type: "expression"
+        expr: "price > 0 && name_th != ''"
+        severity: "error"
+      - type: "expression"
+        expr: "category_code != 'OTHER' || name_th =~ /.+/"
+
+  Options:
+    columns:
+      sku:
+        rules:
+          - type: "required"
+          - type: "ref"
+            sheet: "Products"
+            column: "sku"
+      option_name:
+        rules:
+          - type: "required"
+    rowRules:
+      - type: "custom"
+        name: "noDuplicateOptionPerSKU" # map ไป custom validator
+        config:
+          fields: ["sku", "option_name"]
